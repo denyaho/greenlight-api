@@ -23,6 +23,7 @@ func (app *application) showMovieHandler(w http.ResponseWriter, r *http.Request)
 		CreatedAt: time.Now(),
 		Title: "Casablanca",
 		Year: 1942,
+		Runtime: models.Runtime(time.Hour + 42*time.Minute),
 		Genres: []string{"drama", "romance", "war"},
 		Version: 1,
 	}

@@ -9,6 +9,7 @@ type Movie struct {
 	CreatedAt time.Time `json:"-"`
 	Title string `json:"title"`
 	Year int `json:"year,omitzero"`
+	Runtime Runtime `json:"runtime,omitzero"`
 	Genres []string `json:"genres,omitempty"`
 	Version int `json:"version"`
 }

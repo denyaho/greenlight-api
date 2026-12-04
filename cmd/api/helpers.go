@@ -7,6 +7,7 @@ import (
 	"encoding/json/v2"
 	"encoding/json/jsontext"
 
+	"github.com/greenlight-api/internal/models"
 	"github.com/julienschmidt/httprouter"
 )
 func (app *application) readIDParam(r *http.Request) (int, error) {
@@ -30,6 +31,7 @@ func (app *application) writeJSON(w http.ResponseWriter, status int, data envelo
 	opts := []json.Options{
 		json.Deterministic(true),
 		jsontext.Multiline(true),
+		json.WithMarshalers(models.RuntimeMarshaler),
 	}
 
 	js, err := json.Marshal(data, opts...)
