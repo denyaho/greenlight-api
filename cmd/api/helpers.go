@@ -51,5 +51,26 @@ func (app *application) writeJSON(w http.ResponseWriter, status int, data envelo
 	w.WriteHeader(status)
 	w.Write(js)
 	return nil
+}
 
+func (app *application) readJSON(w http.ResponseWriter, r *http.Request, dst any) error {
+
+	if err := json.UnmarshalRead(r.Body, dst); err != nil {
+		var synErr *jsontext.SyntacticError
+		var semErr *json.SemanticError
+
+		switch {
+		case errors.As(err, &synErr):
+			return &badRequestError{
+				Message: "there was a syntactic error",
+			}
+		case errors.As(err, &semErr):
+			return &badRequestError{
+				Message: "there was a semantic error",
+			}
+		default:
+			return err
+		}
+	}
+	return nil
 }
