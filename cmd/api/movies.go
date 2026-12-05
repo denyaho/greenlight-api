@@ -14,6 +14,7 @@ func (app *application) createMovieHandler(w http.ResponseWriter, r *http.Reques
 		Title string `json:"title"`
 		Year int `json:"year"`
 		Genres []string `json:"genres"`	
+		Runtime models.Runtime `json:"runtime"`
 	}
 
 	err := app.readJSON(w, r, &input)

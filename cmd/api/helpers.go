@@ -59,18 +59,22 @@ func (app *application) writeJSON(w http.ResponseWriter, status int, data envelo
 
 func (app *application) readJSON(w http.ResponseWriter, r *http.Request, dst any) error {
 
+	r.Body = http.MaxBytesReader(w, r.Body, 1_048_576)
+
 	if err := json.UnmarshalRead(r.Body, dst, json.RejectUnknownMembers(true)); err != nil {
 		var synErr *jsontext.SyntacticError
 		var semErr *json.SemanticError
+		var maxByteErr *http.MaxBytesError
 
 		switch {
+		case errors.As(err, &maxByteErr):
+			return convertMaxBytesErrorToBadRequest(maxByteErr)
 		case errors.As(err, &synErr):
 			return convertSyntacticErrorToBadRequest(synErr)
 		case errors.As(err, &semErr):
 			if isClientSideSemanticError(semErr) {
 				return convertSemanticErrorToBadRequest(semErr)
 			}
-			return err
 		default:
 			return err
 		}
@@ -78,7 +82,11 @@ func (app *application) readJSON(w http.ResponseWriter, r *http.Request, dst any
 	return nil
 }
 
-
+func convertMaxBytesErrorToBadRequest(maxByteErr *http.MaxBytesError) *badRequestError {
+	return &badRequestError{
+		Message: fmt.Sprintf("request body must not be larger than %d bytes", maxByteErr.Limit),
+	}
+}
 func convertSyntacticErrorToBadRequest(synErr *jsontext.SyntacticError) *badRequestError {
 	if errors.Is(synErr, io.ErrUnexpectedEOF) && synErr.ByteOffset == 0 {
 		return &badRequestError{
