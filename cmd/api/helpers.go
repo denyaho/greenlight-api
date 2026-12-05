@@ -1,11 +1,15 @@
 package main
 
 import (
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"errors"
+	"io"
 	"net/http"
 	"strconv"
-	"encoding/json/v2"
-	"encoding/json/jsontext"
+	"strings"
+	"fmt"
+	"slices"
 
 	"github.com/greenlight-api/internal/models"
 	"github.com/julienschmidt/httprouter"
@@ -61,16 +65,88 @@ func (app *application) readJSON(w http.ResponseWriter, r *http.Request, dst any
 
 		switch {
 		case errors.As(err, &synErr):
-			return &badRequestError{
-				Message: "there was a syntactic error",
-			}
+			return convertSyntacticErrorToBadRequest(synErr)
 		case errors.As(err, &semErr):
-			return &badRequestError{
-				Message: "there was a semantic error",
+			if isClientSideSemanticError(semErr) {
+				return convertSemanticErrorToBadRequest(semErr)
 			}
+			return err
 		default:
 			return err
 		}
 	}
 	return nil
+}
+
+
+func convertSyntacticErrorToBadRequest(synErr *jsontext.SyntacticError) *badRequestError {
+	if errors.Is(synErr, io.ErrUnexpectedEOF) && synErr.ByteOffset == 0 {
+		return &badRequestError{
+			Message: "request body must not be empty",
+		}
+	}
+	var buf strings.Builder
+	pointer := string(synErr.JSONPointer)
+	if pointer == "" {
+		pointer = "request body"
+	}
+
+	fmt.Fprintf(&buf, "%s containes malformed JSON", pointer)
+	offset := synErr.ByteOffset
+	if offset > 0 {
+		fmt.Fprintf(&buf, " at position %d", offset)
+	}
+
+	errDetail := synErr.Err.Error()
+	if errDetail == "unexpected EOF" {
+		errDetail = "unexpected end of JSON"
+	}
+
+	fmt.Fprintf(&buf, ": %s", errDetail)
+	return &badRequestError{
+		Message: buf.String(),
+	}
+}
+
+func isClientSideSemanticError(semErr *json.SemanticError) bool {
+
+	if semErr.Err != nil {
+		msgs := []string{
+			"ambiguous object member name",
+			"cannot derive concrete type for nil interface with finite type set",
+			"Go struct has no exported fields",
+			"value must be passed as a non-nil pointer reference",
+		}
+		if slices.Contains(msgs, semErr.Err.Error()) {
+			return false
+		}
+	}
+	if semErr.ByteOffset == 0 && semErr.JSONKind != jsontext.KindBeginObject {
+		return true
+	}
+
+	if semErr.ByteOffset > 0 {
+		return true
+	}
+
+	return false
+}
+
+func convertSemanticErrorToBadRequest(semErr *json.SemanticError) *badRequestError {
+	var buf strings.Builder
+
+	pointer := string(semErr.JSONPointer)
+	if pointer == "" {
+		pointer = "request body"
+	}
+
+	fmt.Fprintf(&buf, "%s contains an unsupported JSON type or invalid value", pointer)
+
+	offset := semErr.ByteOffset
+	if offset > 0 {
+		fmt.Fprintf(&buf, " at position %d", offset)
+	}
+	return &badRequestError{
+		Message: buf.String(),
+	}
 }

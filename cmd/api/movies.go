@@ -12,7 +12,7 @@ import (
 func (app *application) createMovieHandler(w http.ResponseWriter, r *http.Request) {
 	var input struct {
 		Title string `json:"title"`
-		Year int `json:"year"`
+		Year int `json:"title"`
 		Genres []string `json:"genres"`	
 	}
 
