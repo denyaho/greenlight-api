@@ -59,7 +59,7 @@ func (app *application) writeJSON(w http.ResponseWriter, status int, data envelo
 
 func (app *application) readJSON(w http.ResponseWriter, r *http.Request, dst any) error {
 
-	if err := json.UnmarshalRead(r.Body, dst); err != nil {
+	if err := json.UnmarshalRead(r.Body, dst, json.RejectUnknownMembers(true)); err != nil {
 		var synErr *jsontext.SyntacticError
 		var semErr *json.SemanticError
 
@@ -133,6 +133,12 @@ func isClientSideSemanticError(semErr *json.SemanticError) bool {
 }
 
 func convertSemanticErrorToBadRequest(semErr *json.SemanticError) *badRequestError {
+	if errors.Is(semErr, json.ErrUnknownName) {
+		return &badRequestError{
+			Message: fmt.Sprintf("request body contains unknown key %s", semErr.JSONPointer),
+		}
+	}
+
 	var buf strings.Builder
 
 	pointer := string(semErr.JSONPointer)
