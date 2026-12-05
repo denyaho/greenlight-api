@@ -61,7 +61,12 @@ func (app *application) readJSON(w http.ResponseWriter, r *http.Request, dst any
 
 	r.Body = http.MaxBytesReader(w, r.Body, 1_048_576)
 
-	if err := json.UnmarshalRead(r.Body, dst, json.RejectUnknownMembers(true)); err != nil {
+	opts := []json.Options{
+		json.RejectUnknownMembers(true),
+		json.WithUnmarshalers(models.RuntimeUnMarshaler),
+	}
+
+	if err := json.UnmarshalRead(r.Body, dst, opts...); err != nil {
 		var synErr *jsontext.SyntacticError
 		var semErr *json.SemanticError
 		var maxByteErr *http.MaxBytesError
