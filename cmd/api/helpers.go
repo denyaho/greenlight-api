@@ -10,6 +10,11 @@ import (
 	"strings"
 	"fmt"
 	"slices"
+	"context"
+	"database/sql"
+	"time"
+
+	_ "github.com/lib/pq"
 
 	"github.com/greenlight-api/internal/models"
 	"github.com/julienschmidt/httprouter"
@@ -168,4 +173,27 @@ func convertSemanticErrorToBadRequest(semErr *json.SemanticError) *badRequestErr
 	return &badRequestError{
 		Message: buf.String(),
 	}
+}
+
+func openDB(cfg config) (*sql.DB, error) {
+
+	db, err := sql.Open("postgres", cfg.db.dsn)
+	if err != nil {
+		return nil, err
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	db.SetConnMaxIdleTime(cfg.db.maxIdleTime)
+	db.SetMaxOpenConns(cfg.db.maxOpenConns)
+	db.SetMaxIdleConns(cfg.db.maxIdleConns)
+
+	err = db.PingContext(ctx)
+	if err != nil {
+		db.Close()
+		return nil, err
+	}
+
+	return db, nil
 }
